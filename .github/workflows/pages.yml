@@ -1,0 +1,35 @@
+name: Sync and publish NINJIN LAB
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17,47 * * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: ninjin-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Fetch public multilingual snapshots
+        env:
+          PORTAL_URL: ${{ vars.PORTAL_URL }}
+        run: python3 scripts/sync.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          retention-days: 1
+      - name: Deploy static mirror
+        id: deployment
+        uses: actions/deploy-pages@v4
