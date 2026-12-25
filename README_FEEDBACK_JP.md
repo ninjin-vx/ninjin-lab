@@ -22,3 +22,6 @@ python3 tests/sync-test.py
 本番反映前に管理者が `supabase/ninjin_explicit_username.sql` を本番Supabaseへ適用する必要があります（テスト環境には適用済み）。この変更は仮名の利用者に初回設定を要求し、設定済みの名前・過去の投稿は維持します。未設定でのいいね・投稿はDB側でも拒否します。`tests/nickname-rollback.sql` はテスト環境専用で、一時的なユーザーと予定を使いロールバックします。
 
 ユーザー名は初回確定後に変更不可です。本番反映時は上記のSQLに続いて `supabase/ninjin_lock_username.sql` を適用してください。登録時に変更不可であることを表示し、確定前に確認を行います。DB更新条件でも二重設定を防止します。
+
+## コメント削除表示
+本番反映時はユーザー名のSQLに続いて `supabase/ninjin_comment_tombstones.sql` を適用してください。削除済み本文・投稿者名は公開RPCで返さず、元の位置に削除済み表示を残します。返信は保持し、削除済みコメントは件数に含めません。`tests/comment-tombstones-rollback.sql` はテスト環境専用です。
