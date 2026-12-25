@@ -50,6 +50,34 @@ jobs:
           name: ninjin-browser-test
           path: /tmp/ninjin-test
           retention-days: 3
+  production-preflight:
+    # Staging only. No production database writes and no Pages publication.
+    if: github.ref == 'refs/heads/roadmap-feedback-staging' && vars.SUPABASE_URL != ''
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check production configuration and UUID snapshots without writes
+        env:
+          PORTAL_URL: ${{ vars.PORTAL_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, json, base64
+          assert os.environ.get('SUPABASE_URL','').rstrip('/') == 'https://ublswuzckacjtrpapgfg.supabase.co', 'Expected production Supabase URL'
+          assert 'AKfycbzApMSqv4e6N4YqsVpl5-oYMfvXgH_sf8Bu1M9ynntQ3izCVtULgjOs6dHh6PL8zFAu' not in os.environ.get('PORTAL_URL',''), 'Test portal must not be used'
+          try:
+              key=os.environ['SUPABASE_SERVICE_ROLE_KEY']
+              payload=key.split('.')[1]
+              claims=json.loads(base64.urlsafe_b64decode(payload+'='*(-len(payload)%4)))
+              assert claims.get('role')=='service_role' and claims.get('ref')=='ublswuzckacjtrpapgfg'
+          except Exception:
+              raise SystemExit('Missing or incorrect production legacy service_role key')
+          print('Production configuration preflight passed')
+          PY
+          python3 scripts/sync.py --dry-run
   publish:
     if: github.ref == 'refs/heads/main'
     needs: test
