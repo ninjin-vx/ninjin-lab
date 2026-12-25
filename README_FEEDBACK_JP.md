@@ -25,3 +25,6 @@ python3 tests/sync-test.py
 
 ## コメント削除表示
 本番反映時はユーザー名のSQLに続いて `supabase/ninjin_comment_tombstones.sql` を適用してください。削除済み本文・投稿者名は公開RPCで返さず、元の位置に削除済み表示を残します。返信は保持し、削除済みコメントは件数に含めません。`tests/comment-tombstones-rollback.sql` はテスト環境専用です。
+
+## プロフィール画像
+本番反映時は `supabase/ninjin_public_avatars.sql` を最後に適用してください。公開プロフィール画像専用バケット（1アカウント1ファイル、WebP、最大32KiB、128×128へのクライアント縮小）を作成します。別アカウントのファイルは変更不可。公開画像URLには認証IDではなくランダムな画像キーを使用。削除済みコメントは画像・名前・本文を返しません。`tests/avatar-rollback.sql` はテスト専用のアクセス判定試験。実ブラウザの画像アップロード・上書き・削除は別途確認が必要です。
