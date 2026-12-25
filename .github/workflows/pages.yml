@@ -19,6 +19,11 @@ jobs:
       - run: python3 scripts/make_demo.py /tmp/ninjin-demo.html
       - run: node tests/ui-test.cjs /tmp/ninjin-demo.html
       - run: python3 tests/sync-test.py
+      - name: Live test API UUID validation (read only)
+        if: github.ref == 'refs/heads/roadmap-feedback-staging'
+        env:
+          PORTAL_URL: https://script.google.com/macros/s/AKfycbzApMSqv4e6N4YqsVpl5-oYMfvXgH_sf8Bu1M9ynntQ3izCVtULgjOs6dHh6PL8zFAu/exec
+        run: python3 scripts/sync.py --dry-run
   publish:
     if: github.ref == 'refs/heads/main'
     needs: test
