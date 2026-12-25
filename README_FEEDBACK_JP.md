@@ -17,3 +17,6 @@
 python3 scripts/make_demo.py /tmp/ninjin-demo.html
 node tests/ui-test.cjs /tmp/ninjin-demo.html
 python3 tests/sync-test.py
+
+## 初回ユーザー名設定
+本番反映前に管理者が `supabase/ninjin_explicit_username.sql` を本番Supabaseへ適用する必要があります（テスト環境には適用済み）。この変更は仮名の利用者に初回設定を要求し、設定済みの名前・過去の投稿は維持します。未設定でのいいね・投稿はDB側でも拒否します。`tests/nickname-rollback.sql` はテスト環境専用で、一時的なユーザーと予定を使いロールバックします。

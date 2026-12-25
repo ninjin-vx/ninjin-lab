@@ -16,6 +16,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','fb100001-0000-4000-8000-000000000001',true);
 do $$ declare t uuid:='fb200001-0000-4000-8000-000000000001';c uuid;r uuid;begin
  if has_function_privilege(current_user,'public.nl_sync_tasks(uuid[])','execute') or has_table_privilege(current_user,'ninjin_private.comments','select') then raise exception 'Client privileges unsafe';end if;
+ perform public.nl_set_nickname('Feedback test A');
  perform public.nl_set_like(t,true);perform public.nl_set_like(t,true);
  if not exists(select 1 from public.nl_summary(array[t]) where likes=1 and liked) then raise exception 'Dedup failed';end if;
  perform public.nl_set_like(t,false);
@@ -26,6 +27,7 @@ do $$ declare t uuid:='fb200001-0000-4000-8000-000000000001';c uuid;r uuid;begin
  if not exists(select 1 from public.nl_comments(t,0) where id=c and own and body='edited') then raise exception 'Edit failed';end if;
  if not exists(select 1 from public.nl_comments(t,0) where id=r and parent_id=c) then raise exception 'Reply failed';end if;
  perform set_config('request.jwt.claim.sub','fb100001-0000-4000-8000-000000000002',true);
+ perform public.nl_set_nickname('Feedback test B');
  begin perform public.nl_edit_comment(c,'not mine');raise exception 'UNEXPECTED permitted edit' using errcode='XX000';exception when raise_exception then null;end;
  begin perform public.nl_delete_comment(c);raise exception 'UNEXPECTED permitted delete' using errcode='XX000';exception when raise_exception then null;end;
  begin perform public.nl_set_priority(t,2::smallint);raise exception 'UNEXPECTED permitted priority' using errcode='XX000';exception when raise_exception then null;end;
