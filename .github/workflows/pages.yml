@@ -65,9 +65,9 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           python3 - <<'PY'
-          import os, json, base64
+          import os, json, base64, urllib.request
           assert os.environ.get('SUPABASE_URL','').rstrip('/') == 'https://ublswuzckacjtrpapgfg.supabase.co', 'Expected production Supabase URL'
-          assert 'AKfycbzApMSqv4e6N4YqsVpl5-oYMfvXgH_sf8Bu1M9ynntQ3izCVtULgjOs6dHh6PL8zFAu' not in os.environ.get('PORTAL_URL',''), 'Test portal must not be used'
+          assert os.environ.get('PORTAL_URL','').strip() == 'https://script.google.com/macros/s/AKfycbyoJPR4dnEqutX4fX41YRoCtMCQgN-9Zt1H68meB52QhLAUzg5KsjjbJl_SVqAJrnW7Ww/exec', 'Expected production portal URL'
           try:
               key=os.environ['SUPABASE_SERVICE_ROLE_KEY']
               payload=key.split('.')[1]
@@ -75,7 +75,13 @@ jobs:
               assert claims.get('role')=='service_role' and claims.get('ref')=='ublswuzckacjtrpapgfg'
           except Exception:
               raise SystemExit('Missing or incorrect production legacy service_role key')
-          print('Production configuration preflight passed')
+          try:
+              req=urllib.request.Request(os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/',headers={'apikey':key,'Authorization':'Bearer '+key})
+              with urllib.request.urlopen(req,timeout=30) as response:
+                  assert response.status==200
+          except Exception as error:
+              raise SystemExit('Production Supabase read-only connectivity check failed: '+type(error).__name__) from None
+          print('Production configuration and Supabase connection preflight passed')
           PY
           python3 scripts/sync.py --dry-run
   publish:
