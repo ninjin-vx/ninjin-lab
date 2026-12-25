@@ -24,6 +24,32 @@ jobs:
         env:
           PORTAL_URL: https://script.google.com/macros/s/AKfycbzApMSqv4e6N4YqsVpl5-oYMfvXgH_sf8Bu1M9ynntQ3izCVtULgjOs6dHh6PL8zFAu/exec
         run: python3 scripts/sync.py --dry-run
+      - name: Build isolated browser test package
+        if: github.ref == 'refs/heads/roadmap-feedback-staging'
+        env:
+          TEST_PORTAL: https://script.google.com/macros/s/AKfycbzApMSqv4e6N4YqsVpl5-oYMfvXgH_sf8Bu1M9ynntQ3izCVtULgjOs6dHh6PL8zFAu/exec
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, urllib.request, json
+          p=pathlib.Path('/tmp/ninjin-test')
+          (p/'data').mkdir(parents=True,exist_ok=True)
+          html=pathlib.Path('site/index.html').read_text()
+          html=html.replace('https://ublswuzckacjtrpapgfg.supabase.co','https://elxpljxyjnrgsafdpplz.supabase.co').replace('sb_publishable_uNHvCxsIyH5Cumkyj03g4Q_mZ_9OjYb','sb_publishable_AjUCruitWeYgU3HqZDFLwA_Vb6LR9N5')
+          assert 'ublswuzckacjtrpapgfg' not in html
+          html=html.replace('<body>','<body><div style="padding:8px;text-align:center;background:#633;color:white">TEST ONLY / 本番未接続</div>',1)
+          (p/'index.html').write_text(html)
+          for lang in ('jp','en','cn'):
+              with urllib.request.urlopen(os.environ['TEST_PORTAL']+'?format=roadmap-v2&lang='+lang,timeout=60) as response:
+                  data=json.load(response)
+              assert len(data['tasks'])==36
+              (p/'data'/f'{lang}.json').write_text(json.dumps(data,ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/roadmap-feedback-staging'
+        with:
+          name: ninjin-browser-test
+          path: /tmp/ninjin-test
+          retention-days: 3
   publish:
     if: github.ref == 'refs/heads/main'
     needs: test
