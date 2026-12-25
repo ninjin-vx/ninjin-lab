@@ -1,0 +1,19 @@
+const vm=require('vm'), fs=require('fs'), assert=require('assert'), crypto=require('crypto');
+const html=fs.readFileSync(process.argv[2]||'/mnt/data/NINJIN_LAB_v2_TEST.html','utf8'), script=html.split('<script>')[1].split('</script>')[0];
+class El{
+ constructor(tag='div'){this.tagName=tag;this.children=[];this.dataset={};this.attributes={};this.style={};this.listeners={};this.value='';this.open=false;this.disabled=false;this._text='';this.classList={toggle(){},add(){},remove(){}}}
+ set textContent(v){this._text=String(v);this.children=[]} get textContent(){return this._text+this.children.map(c=>c.textContent).join('')}
+ set innerHTML(v){this._html=v;this.children=[]} get innerHTML(){return this._html||''}
+ append(...nodes){this.children.push(...nodes);for(const n of nodes)n.parent=this}
+ insertBefore(x,y){const i=this.children.indexOf(y);this.children.splice(i,0,x)}
+ replaceChildren(...nodes){this.children=[];this._text='';this.append(...nodes)}
+ setAttribute(k,v){this.attributes[k]=String(v)} getAttribute(k){return this.attributes[k]}
+ addEventListener(k,fn){(this.listeners[k]??=[]).push(fn)}
+ showModal(){this.open=true}close(){this.open=false}focus(){} remove(){} get childNodes(){return this.children}
+ get isConnected(){return true}
+}
+const store=new Map(), langs=['jp','en','cn'].map(v=>Object.assign(new El('button'),{dataset:{lang:v}})), sorts=['normal','priority','popular'].map(v=>Object.assign(new El('button'),{dataset:{sort:v}}));
+const ids=new Map([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new El()]));
+const doc={documentElement:new El('html'),head:new El('head'),getElementById:id=>ids.get(id),createElement:tag=>new El(tag),querySelectorAll:q=>q==='[data-lang]'?langs:q==='[data-sort]'?sorts:[],querySelector:()=>null};
+const context={console,document:doc,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},crypto:crypto.webcrypto,setTimeout,clearTimeout,URL,location:{origin:'http://test',pathname:'/'},confirm:()=>true};context.window=context;vm.createContext(context);vm.runInContext(script,context);const run=s=>vm.runInContext(s,context),sleep=()=>new Promise(r=>setTimeout(r,15));
+(async()=>{await sleep();assert.equal(run('ready'),true);assert.equal(run('tasks.length'),6);const id=run('tasks[0].id');assert.equal(run('flags(tasks[0]).likes'),18);run('openLogin(()=>toggleLike(tasks[0].id))');assert.equal(ids.get('modal').open,true);await run('demoLogin()');assert.equal(run('flags(tasks[0]).likes'),19);assert.equal(run('flags(tasks[0]).liked'),true);await run('toggleLike(tasks[0].id)');assert.equal(run('flags(tasks[0]).likes'),18);await run('postComment(tasks[0].id,{text:"<script>test</script>"})');assert.equal(run('D.comments.length'),1);assert.equal(run('D.comments[0].body'),'<script>test</script>');await run('postComment(tasks[0].id,{text:"reply",parent:D.comments[0].id,parentName:D.comments[0].nickname})');assert.equal(run('D.comments.length'),2);await run('postComment(tasks[0].id,{text:"edited",edit:D.comments[0].id})');assert.equal(run('D.comments[0].body'),'edited');run('open.add(tasks[0].id);render()');await sleep();assert.equal(run('threads.get(tasks[0].id).rows.length'),2);await run('deleteComment(tasks[0].id,D.comments[1].id)');assert.equal(run('D.comments.length'),1);run('lang="cn"');await run('load()');assert.equal(run('tasks[0].id'),id);assert.equal(run('flags(tasks[0]).comments'),1);assert.equal(run('document.documentElement.lang'),'zh-CN');run('sort="popular";render()');const root=ids.get('root');assert.equal(root.children[1].dataset.task,run('tasks[1].id'));assert.equal(JSON.parse(store.get('ninjin.v2.demo')).comments[0].body,'edited');console.log('PASS: JS logic + lightweight DOM: guest prompt, demo sign-in, like/unlike, comment post/reply/edit/delete, stable translated ID, sorting, localStorage writes. No real browser layout or live auth tested.');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});
